@@ -3,56 +3,58 @@
 set -e
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-if [[ $# -lt 1 ]]; then
-    echo "Usage: $0 <lex.yy.c> [ -O0 | -O1 | -O2 ]"
+if [[ $# < 1 || $# > 2 ]]; then
+    echo "Usage: $0 <lex_file.l> [ -O0 | -O1 | -O2 | -O3 ]"
     exit 1
 fi
-INPUT_FILE="$(realpath "$1")"
 cd "$ROOT_DIR"
+mkdir -p temp
 mkdir -p build
 
-if [[ $# > 2 ]]; then
-    echo "Usage: $0 <lex.yy.c>"
+lex -o temp/lex.yy.c $1
+status=$?
+if [[ $status != 0 ]]; then
+    echo "lex file has error"
     exit 1
 fi
 
-gcc src/table_lexer.c -o build/table_lexer
+gcc src/table_lexer.c -o temp/table_lexer
 status=$?
 if [[ $status != 0 ]]; then
     echo "Compilation failed"
     exit 1
 fi
-trap "rm -f build/table_lexer" EXIT
+trap "rm -rf temp/" EXIT
 
 # $1 is the lex file (.l) for which a Transition Table is to be made
-touch build/dfa_table.hpp
-echo "#pragma once" >> build/dfa_table.hpp
-trap "rm -f build/table_lexer build/dfa_table.hpp" EXIT
-echo "#include <cstdint>" >> build/dfa_table.hpp
-echo "using YY_CHAR = unsigned int;" >> build/dfa_table.hpp
-echo "using flex_int16_t = int16_t;" >> build/dfa_table.hpp
-build/table_lexer <"$INPUT_FILE" >>build/dfa_table.hpp
+touch temp/dfa_table.hpp
+echo "#pragma once" >> temp/dfa_table.hpp
+trap "rm -rf temp/" EXIT
+echo "#include <cstdint>" >> temp/dfa_table.hpp
+echo "using YY_CHAR = unsigned int;" >> temp/dfa_table.hpp
+echo "using flex_int16_t = int16_t;" >> temp/dfa_table.hpp
+temp/table_lexer <temp/lex.yy.c >> temp/dfa_table.hpp
 
-g++ -std=c++11 -Iinclude -Ibuild src/main.cpp -o build/main
+g++ -std=c++11 -Iinclude -Itemp src/main.cpp -o temp/main
 status=$?
 if [[ $status != 0 ]]; then
     echo "Compilation failed"
     exit 1
 fi
 
-trap "rm -f build/table_lexer build/dfa_table.hpp build/main" EXIT
+trap "rm -rf temp/" EXIT
 
 if [[ $# == 1 ]]; then
-    build/main
+    temp/main
 fi
 
 if [[ $# == 2 ]]; then
-    build/main "$2"
+    temp/main "$2"
 fi
 
-trap "rm -f build/table_lexer build/dfa_table.hpp build/main build/tt.txt" EXIT
+trap "rm -rf temp/" EXIT
 
 # save the plot of the DFA as an Image
-python3 scripts/plot.py < build/tt.txt
+python3 scripts/plot.py < temp/tt.txt
 
 echo "The Automaton generated for the given Regular Expression is saved as build/graph.png"

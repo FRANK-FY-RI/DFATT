@@ -58,7 +58,7 @@ int main(int argc, char* argv[]) {
     std::vector<std::vector<int>> dfa = result.first;
     std::vector<int> finals = result.second;
 
-    std::ofstream fout("build/tt.txt");
+    std::ofstream fout("temp/tt.txt");
     if(!fout) {
         std::cout<<"Unable to open/create file tt.txt\n";
         return 1;
