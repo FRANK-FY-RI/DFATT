@@ -42,7 +42,10 @@ int accept_of(int state) {
         return 0;
 
     static const int max_rule = *std::max_element(yy_accept, yy_accept + n);
-    return yy_accept[state]>0 && yy_accept[state]<=max_rule-2;
+    if(yy_accept[state]>0 && yy_accept[state]<=max_rule-2) {
+        return yy_accept[state];
+    }
+    return 0;
 }
 
 DFAResult minimizeDFA(const std::vector<std::vector<int>>& dfa,
