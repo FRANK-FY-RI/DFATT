@@ -11,7 +11,7 @@ cd "$ROOT_DIR"
 mkdir -p temp
 mkdir -p build
 
-lex -o temp/lex.yy.c $1
+lex -o temp/lex.yy.c "$1"
 status=$?
 if [[ $status != 0 ]]; then
     echo "lex file has error"
@@ -29,7 +29,6 @@ trap "rm -rf temp/" EXIT
 # $1 is the lex file (.l) for which a Transition Table is to be made
 touch temp/dfa_table.hpp
 echo "#pragma once" >> temp/dfa_table.hpp
-trap "rm -rf temp/" EXIT
 echo "#include <cstdint>" >> temp/dfa_table.hpp
 echo "using YY_CHAR = unsigned int;" >> temp/dfa_table.hpp
 echo "using flex_int16_t = int16_t;" >> temp/dfa_table.hpp
@@ -42,8 +41,6 @@ if [[ $status != 0 ]]; then
     exit 1
 fi
 
-trap "rm -rf temp/" EXIT
-
 if [[ $# == 1 ]]; then
     temp/main
 fi
@@ -51,8 +48,6 @@ fi
 if [[ $# == 2 ]]; then
     temp/main "$2"
 fi
-
-trap "rm -rf temp/" EXIT
 
 # save the plot of the DFA as an Image
 python3 scripts/plot.py < temp/tt.txt
