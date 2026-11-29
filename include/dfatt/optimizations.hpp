@@ -14,18 +14,21 @@ using DFAResult = std::pair<std::vector<std::vector<int>>, std::vector<int>>;
 
 int get_no_of_states(int optimization) {
     int raw = sizeof(yy_base) / sizeof(yy_base[0]);
-    int reduced = yy_def[1] + 1;
+    int reduced = sizeof(yy_accept) / sizeof(yy_accept[0]);
 
     return optimization == 0 ? raw : reduced;
 }
 
 int nextstate(int state, uint8_t input) {
+    int bound = sizeof(yy_accept) / sizeof(yy_accept[0]);
     uint8_t c = yy_ec[input];
 
     while (yy_chk[yy_base[state] + c] != state) {
         state = yy_def[state];
 
-        if (state >= yy_def[1])
+        if(state == 0) return 0;
+
+        if (state >= bound)
             c = yy_meta[c];
     }
 
@@ -161,11 +164,13 @@ DFAResult getDFA(int& no_of_states,
         return {dfa, finals};
     }
 
-    std::vector<bool> vis(no_of_states + 1, false);
+    std::vector<bool> vis(no_of_states, false);
     std::queue<int> q;
 
-    q.push(1);
-    vis[1] = true;
+    if(no_of_states > 1) {
+        q.push(1);
+        vis[1] = true;
+    }
 
     while (!q.empty()) {
         int u = q.front();
@@ -174,19 +179,18 @@ DFAResult getDFA(int& no_of_states,
         for (int j = 0; j < symbols.size(); j++) {
             int v = dfa[u][j];
 
-            if (v != 0 && !vis[v]) {
+            if (v > 0  && v < no_of_states && !vis[v]) {
                 vis[v] = true;
                 q.push(v);
             }
         }
     }
 
-    std::vector<int> mp(no_of_states + 1, 0);
+    std::vector<int> mp(no_of_states, 0);
     int cnt = 1;
 
-    for (int i = 1; i <= no_of_states; i++) {
-        if (vis[i])
-            mp[i] = cnt++;
+    for (int i = 1; i < no_of_states; i++) {
+        if (vis[i]) mp[i] = cnt++;
     }
 
     std::vector<std::vector<int>> ans(
@@ -194,12 +198,12 @@ DFAResult getDFA(int& no_of_states,
 
     std::vector<int> accept(cnt, 0);
 
-    for (int i = 1; i <= no_of_states; i++) {
-        if (!vis[i])
-            continue;
+    for (int i = 1; i < no_of_states; i++) {
+        if (!vis[i]) continue;
 
         for (int j = 0; j < symbols.size(); j++) {
-            ans[mp[i]][j] = mp[dfa[i][j]];
+            int to = dfa[i][j];
+            ans[mp[i]][j] = (to > 0 && to < no_of_states) ? mp[to] : 0;
         }
 
         accept[mp[i]] = accept_of(i);

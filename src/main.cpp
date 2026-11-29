@@ -8,19 +8,22 @@
 
 #include "dfatt/optimizations.hpp"
 
-std::array<std::string, 256> load_symbol_names() {
-    std::array<std::string, 256> names;
+std::array<std::string, 257> load_symbol_names() {
+    std::array<std::string, 257> names;
     std::ifstream file("data/symbol_names.tsv");
     int code;
     std::string name;
     while (file >> code >> name) {
-        if (code >= 0 && code < static_cast<int>(names.size())) names[code] = name;
+        if (code >= 0 && code <= 256) names[code] = name;
     }
+
+    names[256] = "other";
+
     return names;
 }
 
 int main(int argc, char* argv[]) {
-    const std::array<std::string, 256> symbol_names = load_symbol_names();
+    const std::array<std::string, 257> symbol_names = load_symbol_names();
 
     int optimization = 0;
 
@@ -47,8 +50,16 @@ int main(int argc, char* argv[]) {
     }
 
     std::vector<int> symbols;
+    int other_char = -1;
     for(int i = 0; i<256; i++) {
         if(yy_ec[i] > 1) symbols.emplace_back(i);
+        else if(yy_ec[i] == 1 && other_char == -1) other_char = i;
+    }
+
+    int other_col = -1;
+    if(other_char != -1) {
+        other_col = static_cast<int>(symbols.size());
+        symbols.emplace_back(other_char);
     }
 
     int no_of_states = get_no_of_states(optimization);
@@ -57,6 +68,23 @@ int main(int argc, char* argv[]) {
 
     std::vector<std::vector<int>> dfa = result.first;
     std::vector<int> finals = result.second;
+
+    if(other_char != -1) {
+        bool other_used = false;
+        for(int i = 0; i<no_of_states; i++) {
+            if(dfa[i][other_col] != 0) {
+                other_used = true;
+                break;
+            }
+        }
+        if(other_used) symbols.back() = 256;
+        else {
+            symbols.erase(symbols.begin() + other_col);
+            for(int i = 0; i<no_of_states; i++) {
+                dfa[i].erase(dfa[i].begin() + other_col);
+            }
+        }
+    }
 
     std::ofstream fout("temp/tt.txt");
     if(!fout) {

@@ -10,10 +10,12 @@ M = int(input())
 Symbols = [int(value) for value in input().split()]
 
 with open("data/symbol_names.tsv", encoding="ascii") as symbol_file:
-    SYMBOL_NAMES = [None] * 256
+    SYMBOL_NAMES = [None] * 257
     for line in symbol_file:
         code, name = line.rstrip("\n").split("\t")
         SYMBOL_NAMES[int(code)] = name
+
+    SYMBOL_NAMES[256] = "other"
 
 edges = []
 states = []  # states in the order they appear (first one is the default start)
