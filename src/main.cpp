@@ -27,27 +27,28 @@ int main(int argc, char* argv[]) {
 
     int optimization = 0;
 
-    if(argc == 1) {
-        optimization = 0;
+    if (argc < 2 || argc > 3) {
+        std::cerr << "Usage: transition_table "
+                     "[-O0|-O1|-O2|-O3] <output_file>\n";
+        return 1;
     }
-    else if(argc == 2) {
+
+    int output_arg = argc - 1;
+
+    if (argc == 3) {
         std::string flag = argv[1];
 
-        if(flag == "-O1") {
-            optimization = 1;
-        }
-        else if(flag == "-O2") optimization = 2;
-        else if(flag == "-O0") optimization = 0;
-        else if(flag == "-O3") optimization = 3;
+        if (flag == "-O0") optimization = 0;
+        else if (flag == "-O1") optimization = 1;
+        else if (flag == "-O2") optimization = 2;
+        else if (flag == "-O3") optimization = 3;
         else {
-            std::cerr << "Invalid flag\n";
+            std::cerr << "Invalid optimization flag\n";
             return 1;
         }
     }
-    else {
-        std::cerr << "Too many arguments\n";
-        return 1;
-    }
+
+    std::string output_path = argv[output_arg];
 
     std::vector<int> symbols;
     int other_char = -1;
@@ -86,7 +87,7 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    std::ofstream fout("temp/tt.txt");
+    std::ofstream fout(output_path);
     if(!fout) {
         std::cout<<"Unable to open/create file tt.txt\n";
         return 1;
