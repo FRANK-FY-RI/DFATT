@@ -156,7 +156,6 @@ DFAResult getDFA(int& no_of_states,
     }
 
     if (optimization == 0 || optimization == 1) {
-        dfa.resize(no_of_states);
 
         std::vector<int> finals;
 
