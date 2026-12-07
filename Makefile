@@ -2,6 +2,7 @@
 # Compilers
 CC       := gcc
 CXX      := g++
+FLEX     := flex
 
 # Compiler flags
 CFLAGS   := -O2
@@ -14,7 +15,9 @@ TOOLS_DIR := $(BUILD_DIR)/tools
 
 # Native executables
 TABLE_LEXER := $(TOOLS_DIR)/table_lexer
-TABLE_LEXER_SRC := $(ROOT_DIR)/src/table_lexer.c
+TABLE_LEXER_SPEC := $(ROOT_DIR)/src/table_lexer.l
+TABLE_LEXER_SRC := $(BUILD_DIR)/generated/table_lexer.c
+GENERATED_DIR := $(BUILD_DIR)/generated
 MAIN_SRC := $(ROOT_DIR)/src/main.cpp
 
 # Dynamic inputs supplied by Python
@@ -35,7 +38,13 @@ table_lexer: $(TABLE_LEXER)
 $(TABLE_LEXER): $(TABLE_LEXER_SRC) | $(TOOLS_DIR)
 	$(CC) $(CFLAGS) $< -o $@
 
+$(TABLE_LEXER_SRC): $(TABLE_LEXER_SPEC) | $(GENERATED_DIR)
+	$(FLEX) -o $@ $<
+
 $(TOOLS_DIR):
+	mkdir -p $@
+
+$(GENERATED_DIR):
 	mkdir -p $@
 
 
@@ -56,5 +65,5 @@ $(TEMP_DIR):
 .PHONY: clean
 
 clean:
-	rm -rf "$(TOOLS_DIR)"
+	rm -rf "$(TOOLS_DIR)" "$(GENERATED_DIR)"
 
