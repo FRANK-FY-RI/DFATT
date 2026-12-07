@@ -4,7 +4,7 @@ CC       := gcc
 CXX      := g++
 
 # Compiler flags
-CFLAGS   := -O2 -Wall -Wextra
+CFLAGS   := -O2
 CXXFLAGS := -std=c++11 -O2 
 
 # Project directories
@@ -45,19 +45,13 @@ $(TOOLS_DIR):
 
 transition_table: $(TEMP_DIR)/transition_table
 
-$(TEMP_DIR)/transition_table: $(ROOT_DIR)/src/main.cpp $(DFA_HEADER) | $(TEMP_DIR)
-	$(CXX) $(CXXFLAGS) \
-		-I$(ROOT_DIR)/include \
-		-I$(dir $(DFA_HEADER)) \
-		$(ROOT_DIR)/src/main.cpp \
-		-o $@
+$(TEMP_DIR)/transition_table: $(MAIN_SRC) $(DFA_HEADER) | $(TEMP_DIR)
+	$(CXX) $(CXXFLAGS) -I$(TEMP_DIR) -I$(ROOT_DIR)/include $(MAIN_SRC) -o $@
 
 $(TEMP_DIR):
 	mkdir -p $@
 
-# --------------------------------------------------
-# 3. Cleanup
-# --------------------------------------------------
+# Cleanup
 
 .PHONY: clean
 
