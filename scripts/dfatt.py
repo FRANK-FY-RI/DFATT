@@ -103,9 +103,11 @@ except (OSError, subprocess.CalledProcessError):
     sys.exit(1)
 
 
-cmd = [str(TT_GENERATOR), str(TT_OUTPUT)]
+SYMBOL_MAPPING = PROJECT_ROOT / "data" / "symbol_names.tsv"
+cmd = [str(TT_GENERATOR), str(SYMBOL_MAPPING)]
 if optimization_level:
-    cmd.insert(1, optimization_level)
+    cmd.append(optimization_level)
+cmd.append(str(TT_OUTPUT))
 
 try:
     subprocess.run(cmd, cwd=TEMP_PATH, check=True)

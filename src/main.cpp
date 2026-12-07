@@ -8,9 +8,13 @@
 
 #include "dfatt/optimizations.hpp"
 
-std::array<std::string, 257> load_symbol_names() {
-    std::array<std::string, 257> names;
-    std::ifstream file("data/symbol_names.tsv");
+bool load_symbol_names(const std::string& symbol_mapping_path,
+                       std::array<std::string, 257>& names) {
+    std::ifstream file(symbol_mapping_path);
+    if (!file) {
+        std::cerr << "Unable to open symbol mapping file: " << symbol_mapping_path << '\n';
+        return false;
+    }
     int code;
     std::string name;
     while (file >> code >> name) {
@@ -19,24 +23,23 @@ std::array<std::string, 257> load_symbol_names() {
 
     names[256] = "other";
 
-    return names;
+    return true;
 }
 
 int main(int argc, char* argv[]) {
-    const std::array<std::string, 257> symbol_names = load_symbol_names();
-
     int optimization = 0;
 
-    if (argc < 2 || argc > 3) {
+    if (argc < 3 || argc > 4) {
         std::cerr << "Usage: transition_table "
-                     "[-O0|-O1|-O2|-O3] <output_file>\n";
+                     "<symbol_mapping_file> [-O0|-O1|-O2|-O3] <output_file>\n";
         return 1;
     }
 
-    int output_arg = argc - 1;
+    std::array<std::string, 257> symbol_names;
+    if (!load_symbol_names(argv[1], symbol_names)) return 1;
 
-    if (argc == 3) {
-        std::string flag = argv[1];
+    if (argc == 4) {
+        std::string flag = argv[2];
 
         if (flag == "-O0") optimization = 0;
         else if (flag == "-O1") optimization = 1;
@@ -48,7 +51,7 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    std::string output_path = argv[output_arg];
+    std::string output_path = argv[argc - 1];
 
     std::vector<int> symbols;
     int other_char = -1;
