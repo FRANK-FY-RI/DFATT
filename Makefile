@@ -40,6 +40,11 @@ ADAPTER_SRC := $(ENGINE_SRC)/flex_adapter.cpp
 DFA_HEADER ?=
 TEMP_DIR   ?=
 
+# Installation support
+PREFIX  ?= /usr/local
+BINDIR  ?= $(PREFIX)/bin
+VENV_PIP := $(ROOT_DIR)/.venv/bin/pip3
+
 # Default target
 .PHONY: all
 all: table_lexer $(STATIC_OBJS)
@@ -83,3 +88,17 @@ $(TOOLS_DIR) $(GENERATED_DIR) $(OBJ_DIR) $(TEMP_DIR):
 .PHONY: clean
 clean:
 	rm -rf "$(TOOLS_DIR)" "$(GENERATED_DIR)" "$(OBJ_DIR)"
+
+
+.PHONY: setup
+setup: all
+	$(VENV_PIP) install --no-deps -e "$(ROOT_DIR)"
+
+.PHONY: install
+install:
+	install -d "$(DESTDIR)$(BINDIR)"
+	ln -sf "$(ROOT_DIR)/.venv/bin/dfatt" "$(DESTDIR)$(BINDIR)/dfatt"
+
+.PHONY: uninstall
+uninstall:
+	rm -f "$(DESTDIR)$(BINDIR)/dfatt"
