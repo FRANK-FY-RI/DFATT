@@ -1,3 +1,9 @@
 sample_regex_files/
 test/
 build/
+
+# Python packaging / build artifacts
+__pycache__/
+*.egg-info/
+dist/
+*.py[cod]
