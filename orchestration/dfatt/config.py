@@ -17,7 +17,6 @@ class ProjectPaths:
     package_dir: Path
     orchestration_dir: Path
     project_root: Path
-    symbol_names: Path
     table_lexer: Path
     default_graph: Path
 
@@ -30,7 +29,6 @@ class ProjectPaths:
             package_dir=package_dir,
             orchestration_dir=orchestration_dir,
             project_root=project_root,
-            symbol_names=orchestration_dir / "data" / "symbol_names.tsv",
             table_lexer=project_root / "build" / "tools" / "table_lexer",
             default_graph=project_root / "build" / "graph.png",
         )

@@ -5,6 +5,28 @@ from pathlib import Path
 
 from dfatt.config import DFATTError
 
+_ASCII_CONTROL_NAMES = (
+    "NUL", "SOH", "STX", "ETX", "EOT", "ENQ", "ACK", "BEL",
+    "BS",  "TAB", "LF",  "VT",  "FF",  "CR",  "SO",  "SI",
+    "DLE", "DC1", "DC2", "DC3", "DC4", "NAK", "SYN", "ETB",
+    "CAN", "EM",  "SUB", "ESC", "FS",  "GS",  "RS",  "US",
+)
+
+
+def _build_symbol_names() -> dict[int, str]:
+    names: dict[int, str] = {i: name for i, name in enumerate(_ASCII_CONTROL_NAMES)}
+    names[32] = "SP"
+    for i in range(33, 127):
+        names[i] = chr(i)
+    names[127] = "DEL"
+    for i in range(128, 256):
+        names[i] = f"0x{i:02X}"
+    names[256] = "other"
+    return names
+
+
+SYMBOL_NAMES: dict[int, str] = _build_symbol_names()
+
 
 @dataclass(frozen=True)
 class TransitionTable:
@@ -14,23 +36,6 @@ class TransitionTable:
     edges: list[tuple[str, str, int]]  # (src_state, dst_state, symbol_code)
     start_state: str
     final_states: set[str]
-
-
-def load_symbol_names(path: Path) -> dict[int, str]:
-    if not path.is_file():
-        raise DFATTError(f"Symbol mapping file not found: {path}")
-
-    names: dict[int, str] = {}
-    with path.open("r", encoding="ascii") as handle:
-        for line in handle:
-            stripped = line.rstrip("\n")
-            if not stripped:
-                continue
-            code_str, name = stripped.split("\t", 1)
-            names[int(code_str)] = name
-
-    names[256] = "other"
-    return names
 
 
 def parse_transition_table(path: Path) -> TransitionTable:

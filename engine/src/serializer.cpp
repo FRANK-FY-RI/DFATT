@@ -1,29 +1,10 @@
 #include "serializer.hpp"
+#include "symbol_table.hpp"
 
 #include <fstream>
 #include <iostream>
 
-bool load_symbol_names(const std::string& path, SymbolNames& names) {
-    std::ifstream file(path);
-    if (!file) {
-        std::cerr << "Unable to open symbol mapping file: " << path << '\n';
-        return false;
-    }
-
-    int code;
-    std::string name;
-    while (file >> code >> name) {
-        if (code >= 0 && code <= 256) {
-            names[code] = name;
-        }
-    }
-    names[256] = "other";
-    return true;
-}
-
-bool write_transition_table(const DFA& dfa,
-                            const SymbolNames& names,
-                            const std::string& output_path) {
+bool write_transition_table(const DFA& dfa, const std::string& output_path) {
     std::ofstream fout(output_path);
     if (!fout) {
         std::cerr << "Unable to open/create output file: " << output_path << '\n';
@@ -36,7 +17,7 @@ bool write_transition_table(const DFA& dfa,
     std::cout << "State\t";
     for (int sym : dfa.symbols) {
         fout << sym << '\t';
-        std::cout << names[sym] << '\t';
+        std::cout << symbol_name(sym) << '\t';
     }
     fout << '\n';
     std::cout << '\n';

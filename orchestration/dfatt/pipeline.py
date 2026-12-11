@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import BinaryIO, Sequence
 
 from dfatt.config import DFATTError, PipelineConfig, ProjectPaths, ToolExecutionError
-from dfatt.models import load_symbol_names, parse_transition_table
+from dfatt.models import SYMBOL_NAMES, parse_transition_table
 
 
 def _log(message: str, verbose: bool) -> None:
@@ -112,7 +112,6 @@ def build_transition_engine(
 
 def execute_transition_engine(
     engine_bin: Path,
-    symbol_names_path: Path,
     opt_level: int,
     tt_output: Path,
     temp_dir: Path,
@@ -121,7 +120,6 @@ def execute_transition_engine(
     _log(f"Running transition_table (-O{opt_level})", verbose)
     cmd = [
         str(engine_bin),
-        str(symbol_names_path),
         f"-O{opt_level}",
         str(tt_output),
     ]
@@ -132,7 +130,9 @@ def execute_transition_engine(
         error_context="Transition table generation failed",
         verbose=verbose,
     )
-    return result.stdout.decode("utf-8", errors="replace") if isinstance(result.stdout, bytes) else (result.stdout or "")
+    if isinstance(result.stdout, bytes):
+        return result.stdout.decode("utf-8", errors="replace")
+    return result.stdout or ""
 
 
 def run_pipeline(
@@ -143,8 +143,6 @@ def run_pipeline(
 
     if not input_file.is_file():
         raise DFATTError(f"Input Flex file not found: {config.input_file}")
-    if not paths.symbol_names.is_file():
-        raise DFATTError(f"Symbol mapping file not found: {paths.symbol_names}")
 
     with tempfile.TemporaryDirectory(prefix="dfatt-") as tmp_name:
         temp_dir = Path(tmp_name)
@@ -160,7 +158,6 @@ def run_pipeline(
         )
         formatted_table = execute_transition_engine(
             engine_bin=engine_bin,
-            symbol_names_path=paths.symbol_names,
             opt_level=config.opt_level,
             tt_output=tt_temp,
             temp_dir=temp_dir,
@@ -175,11 +172,9 @@ def run_pipeline(
 
         if config.graph_output is not None:
             _log(f"Rendering DFA graph to {config.graph_output}", config.verbose)
-            # Lazy import so table-only runs skip matplotlib/networkx startup cost.
             from dfatt.plot import render_dfa
 
             table = parse_transition_table(tt_temp)
-            symbol_names = load_symbol_names(paths.symbol_names)
-            render_dfa(table, symbol_names, config.graph_output)
+            render_dfa(table, SYMBOL_NAMES, config.graph_output)
 
     return formatted_table
