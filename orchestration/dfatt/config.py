@@ -23,8 +23,15 @@ class ProjectPaths:
     @classmethod
     def discover(cls) -> ProjectPaths:
         package_dir = Path(__file__).resolve().parent
-        orchestration_dir = package_dir.parent
-        project_root = orchestration_dir.parent
+
+        # Search upward from the package location, then from the current working directory
+        candidates = [package_dir, *package_dir.parents, Path.cwd(), *Path.cwd().parents]
+        project_root = next(
+            (p for p in candidates if (p / "Makefile").is_file() and (p / "engine").is_dir()),
+            package_dir.parent.parent,
+        )
+
+        orchestration_dir = project_root / "orchestration"
         return cls(
             package_dir=package_dir,
             orchestration_dir=orchestration_dir,
@@ -32,8 +39,7 @@ class ProjectPaths:
             table_lexer=project_root / "build" / "tools" / "table_lexer",
             default_graph=project_root / "build" / "graph.png",
         )
-
-
+    
 @dataclass(frozen=True)
 class PipelineConfig:
     input_file: Path
