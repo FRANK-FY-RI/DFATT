@@ -20,7 +20,7 @@ DFATT works with the scanner's generated transition arrays rather than attemptin
 
 ## Execution Pipeline
 
-![DFATT pipeline](./assests/DFATT_execution_pipeline.png)
+![DFATT pipeline](./assests/DFATT_architecture.png)
 
 ## Requirements
 
