@@ -16,6 +16,86 @@ FINAL_RING_RADIUS = STATE_RADIUS * 1.18
 START_COLOR = "#b7e4c7"
 STATE_COLOR = "#cfe8fc"
 
+_CHAR_CLASS_ESCAPES = {
+    "\\": r"\\",
+    "-": r"\-",
+    "]": r"\]",
+    "[": r"\[",
+    "^": r"\^",
+    ",": r"\,",
+}
+
+
+def _symbol_category(code: int) -> str:
+    if 33 <= code <= 126:
+        return "printable"
+    if 128 <= code <= 255:
+        return "high"
+    if 0 <= code <= 31:
+        return "control"
+    if code in (32, 127):
+        return "special_ascii"
+    return "other"
+
+
+def _escape_char_class(text: str) -> str:
+    if len(text) == 1:
+        return _CHAR_CLASS_ESCAPES.get(text, text)
+    return text
+
+
+def _format_symbol_in_class(code: int, symbol_names: dict[int, str]) -> str:
+    return _escape_char_class(symbol_names.get(code, str(code)))
+
+
+def format_edge_label(
+    sym_codes: list[int] | tuple[int, ...] | set[int],
+    symbol_names: dict[int, str],
+) -> str:
+    unique_codes = sorted(set(sym_codes))
+    if not unique_codes:
+        return ""
+    if len(unique_codes) == 1:
+        code = unique_codes[0]
+        return symbol_names.get(code, str(code))
+
+    parts: list[str] = []
+    i = 0
+    n = len(unique_codes)
+    while i < n:
+        start = unique_codes[i]
+        cat = _symbol_category(start)
+
+        if cat in ("printable", "high", "control"):
+            end = start
+            while (
+                i + 1 < n
+                and unique_codes[i + 1] == end + 1
+                and _symbol_category(unique_codes[i + 1]) == cat
+            ):
+                i += 1
+                end = unique_codes[i]
+
+            run_len = end - start + 1
+            if cat == "control":
+                if run_len >= 3:
+                    parts.append(f"0x{start:02X}-0x{end:02X}")
+                else:
+                    for c in range(start, end + 1):
+                        parts.append(_format_symbol_in_class(c, symbol_names))
+            elif run_len >= 2:
+                s_tok = _format_symbol_in_class(start, symbol_names)
+                e_tok = _format_symbol_in_class(end, symbol_names)
+                parts.append(f"{s_tok}-{e_tok}")
+            else:
+                parts.append(_format_symbol_in_class(start, symbol_names))
+        else:
+            parts.append(_format_symbol_in_class(start, symbol_names))
+
+        i += 1
+
+    return "[" + ",".join(parts) + "]"
+
 
 def build_graph(
     table: TransitionTable, symbol_names: dict[int, str]
@@ -25,12 +105,12 @@ def build_graph(
     graph.add_node(table.start_state)
     graph.add_nodes_from(table.final_states)
 
+    edge_symbols: dict[tuple[str, str], list[int]] = {}
     for src, dst, sym_code in table.edges:
-        label = symbol_names.get(sym_code, str(sym_code))
-        if graph.has_edge(src, dst):
-            graph[src][dst]["label"] += "," + label
-        else:
-            graph.add_edge(src, dst, label=label)
+        edge_symbols.setdefault((src, dst), []).append(sym_code)
+
+    for (src, dst), codes in edge_symbols.items():
+        graph.add_edge(src, dst, label=format_edge_label(codes, symbol_names))
 
     return graph
 
@@ -187,6 +267,7 @@ def render_dfa(
                 fontsize=9,
                 color=color,
                 zorder=4,
+                parse_math=False,
                 bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.9),
             )
 
