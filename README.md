@@ -1,227 +1,130 @@
 # DFA Transition Table Generator (DFATT)
 
-DFATT is a command-line tool that extracts the compressed DFA (Deterministic Finite Automaton) transition tables from a Flex-generated C scanner, reconstructs the transitions, and presents the automaton in two forms:
+DFATT is a standalone, zero-dependency C++ command-line tool that extracts the compressed DFA (Deterministic Finite Automaton) transition tables from a Flex-generated C scanner (`lex.yy.c`), reconstructs and optionally optimizes the automaton, and outputs it in up to three forms:
 
-- A transition table printed to the terminal.
-- A directed graph saved in PNG format (optional, via `-g`).
+- A human-readable transition table printed to the terminal (`stdout`).
+- A Graphviz `.dot` directed graph file (optional, via `-g`).
+- A numeric transition table file (optional, via `-o`).
 
-DFATT works with the scanner's generated transition arrays rather than attempting to parse or interpret the original regular expression.
+DFATT strictly accepts Flex-generated `.c` scanner files with inline tables rather than `.l` specifications, so end users need **zero external runtime tools** (no `flex`, `make`, `g++`, `python`, or `dot`).
 
 ## Features
 
-- **Flex table extraction:** A bundled Flex lexer scans the generated C source and emits the DFA arrays required by the C++ engine.
+- **Standalone native executable:** Single C++17 binary (~115 KB) with no runtime dependencies beyond the standard C/C++ runtime.
+- **Built-in Flex table parser:** Links a pre-generated Flex extraction scanner (`engine/src/scanner/extractor.c`) directly into the binary to parse Flex's 7 inline DFA arrays (`yy_accept`, `yy_ec`, `yy_meta`, `yy_base`, `yy_def`, `yy_nxt`, `yy_chk`) at runtime.
 - **Transition reconstruction:** Reconstructs state transitions using Flex's equivalence classes, meta-equivalence classes, base offsets, fallback states, check table, and next-state table.
-- **Terminal transition table:** Prints states as rows and input symbols as columns.
-- **DFA graph visualization:** Uses NetworkX and Matplotlib to draw a directed graph. Transitions between the same pair of states are combined into one edge label.
-- **Byte-oriented symbol handling:** Keeps input symbols as integer byte values in the intermediate table. This avoids relying on terminal encoding for whitespace, control characters, or high-byte values.
-- **Readable symbol names:** Displays printable characters, control-character mnemonics, and high-byte hexadecimal labels consistently in the terminal and graph. The names are built into the engine (`engine/include/symbol_table.hpp`) and the Python package (`orchestration/dfatt/models.py`); no external data file is needed.
-- **Optimization levels:** Supports 4 optimization levels using `-O0`, `-O1`, `-O2`, and `-O3`.
-- **Temporary-file cleanup:** Removes temporary executables, the extracted header, and intermediate transition data after execution. The compiled table lexer is retained, as are any outputs requested with `-g` or `-o`.
-
-## Execution Pipeline
-
-![DFATT pipeline](./assests/DFATT_architecture.png)
+- **Optimization levels:** Supports `-O0`, `-O1`, `-O2` (BFS unreachable-state pruning), and `-O3` (Moore's partition refinement minimization).
+- **Graphviz DOT export (`-g`):** Emits a `.dot` file with merged parallel edges, regex-style character-class range compression (e.g., `[a-z,0-9]`), start arrow, and double-circle accepting states. Does not auto-run Graphviz.
+- **Readable symbol naming:** Maps bytes `0–255` (plus `256` for `other`) to printable ASCII, control mnemonics (`NUL`, `TAB`, `LF`, `SP`, `DEL`), and high-byte hex (`0x80`–`0xFF`) via `engine/include/symbol_table.hpp`.
 
 ## Requirements
 
-### System tools
+### To run the compiled binary
+- None (standard C/C++ runtime only).
 
-- **Flex** — generates scanner C source from `.l` specifications.
-- **GCC (`gcc`)** — compiles the bundled extraction lexer.
-- **G++ (`g++`)** — compiles the transition-table engine with C++17 support.
-- **GNU Make** — builds the native components.
-- **Python 3.11+** — runs the orchestration package and graph visualizer.
-- **Python `venv` support** — required for the plotting environment.
+### To build from source
+- **CMake 3.16+**
+- **C11 & C++17 compilers** (`gcc`/`g++` or `clang`/`clang++`)
 
-### Python packages
-
-The plotting packages are only needed for graph output (`-g`):
-
-- **NetworkX** — constructs and manages the directed graph.
-- **Matplotlib** — draws and saves the graph.
-
-## Installation
-
-Run the following from the repository root.
-
-### 1. Create the virtual environment
-
-DFATT expects the virtual environment at `.venv` in the repository root:
+## Building & Installing
 
 ```bash
-python3 -m venv .venv
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
 ```
 
-### 2. Build and install DFATT
+This produces the standalone executable at `build/dfatt`.
 
-This builds the native components and installs the `dfatt` command into `.venv` in editable mode:
+### Install system-wide (optional)
 
 ```bash
-make setup
+sudo cmake --install build
 ```
 
-To enable graph output, also install the optional plotting dependencies:
+To install to a custom prefix (default is `/usr/local`):
 
 ```bash
-.venv/bin/python -m pip install -e ".[plot]"
+cmake --install build --prefix ~/.local
 ```
-
-The environment does not need to be activated; run the command as `.venv/bin/dfatt`.
-
-### 3. (Optional) Install system-wide
-
-Symlink `dfatt` into a directory on your `PATH`. Root privileges are required because the target directory is system-owned:
-
-```bash
-sudo make install
-```
-
-To remove it:
-
-```bash
-sudo make uninstall
-```
-
-> [NOTE]
-> The default install location is `/usr/local/bin`. To change it, set `BINDIR` for both commands, e.g. `sudo make install BINDIR=/usr/bin` and `sudo make uninstall BINDIR=/usr/bin`.
 
 ## Usage
 
-### 1. Write a Flex specification
-
-Create a scanner specification, for example `scanner.l`, for which you want to see the DFA generated by [Flex](https://github.com/westes/flex).
-
-### 2. Run DFATT
+First generate a C scanner from your Flex specification (if you don't already have one):
 
 ```bash
-dfatt scanner.l
+flex -o lex.yy.c scanner.l
 ```
 
-To choose an optimization level, pass one `-O` flag:
+Then run `dfatt` on the generated `.c` file:
 
 ```bash
-dfatt scanner.l -O0
-dfatt scanner.l -O1
-dfatt scanner.l -O2
-dfatt scanner.l -O3
+dfatt lex.yy.c
 ```
 
-To also save a graph or the numeric transition data:
+With optimization, DOT graph output, and numeric table output:
 
 ```bash
-dfatt scanner.l -O3 -g build/graph.png -o build/tt.txt
+dfatt lex.yy.c -O3 -g dfa.dot -o tt.txt
+```
+
+To render the `.dot` file later with Graphviz (optional, external):
+
+```bash
+dot -Tpng dfa.dot -o dfa.png
 ```
 
 ### Command-line arguments
 
-The intended invocation is:
-
 ```text
-dfatt <scanner-source.l> [-O {0,1,2,3}] [-g GRAPH] [-o OUTPUT] [-v]
+dfatt <lex.yy.c> [-O {0,1,2,3}] [-g <graph.dot>] [-o <table.txt>] [-h]
 ```
 
 | Option | Purpose |
 | --- | --- |
-| `-O N` | Optimization level, `0`–`3` (default `0`). |
-| `-g`, `--graph PATH` | Write the DFA graph PNG to `PATH`. No graph is produced without this option. |
-| `-o`, `--output PATH` | Write the numeric transition data to `PATH`. |
-| `-v`, `--verbose` | Show extra pipeline information. |
+| `<lex.yy.c>` | Flex-generated C scanner file (`.c`, required). |
+| `-O {0,1,2,3}` | Optimization level: `-O0`..`-O3` or `-O 0`..`3` (default `-O0`). |
+| `-g`, `--graph PATH` | Write the DFA Graphviz `.dot` file to `PATH`. |
+| `-o`, `--output PATH` | Write the numeric transition table to `PATH`. |
+| `-h`, `--help` | Print usage information and exit. |
 
 ## Optimization levels
-
-The flags control the state range and DFA reduction performed by the C++ engine. `-O0` is the default when no flag is supplied.
 
 | Flag | Behavior |
 | --- | --- |
 | `-O0` | Uses the raw number of entries in Flex's `yy_base` array, including the external ghost-state range. |
 | `-O1` | Uses the number of entries in Flex's `yy_accept` array, excluding the external ghost-state range. No reachability or minimization pass is applied. |
 | `-O2` | Starts from the reduced state range and performs a breadth-first traversal from start state `1`. Unreachable states are removed, and the remaining states are compactly renumbered. |
-| `-O3` | Performs the same reachability reduction as `-O2`, then applies Moore's partition refinement algorithm to minimize the DFA after removing unreachable states. |
+| `-O3` | Performs the same reachability reduction as `-O2`, then applies Moore's partition refinement algorithm to minimize the DFA while preserving distinct accepting rule IDs. |
 
-All modes reconstruct transitions from Flex's compressed DFA tables. In `-O2` and `-O3`, state `0` remains the dead-state destination; the emitted state rows are numbered from `1`.
-
-## Output and intermediate files
-
-During a successful run, DFATT creates and uses the following files:
-
-| File / output | Purpose |
-| --- | --- |
-| Terminal output | Human-readable transition table. Each row represents a state and each column represents a selected input symbol. |
-| Temporary `lex.yy.c` | Flex-generated C scanner created from the supplied `.l` file. |
-| `build/generated/extractor.c` | C source generated by Flex from the bundled `engine/src/scanner/extractor.l`. |
-| `build/tools/table_lexer` | Compiled extraction lexer. This is retained after the run. |
-| `build/obj/` | Compiled engine object files, reused across runs. |
-| Temporary `flex_table.hpp` | Header containing the extracted Flex DFA arrays. |
-| Temporary `transition_table` | Compiled C++ transition-table engine. |
-| Temporary `tt.txt` | Numeric transition data consumed by the graph renderer. Copied to the `-o` path if given. |
-| Graph PNG (`-g`) | Generated DFA graph, written only when requested. |
-
-Temporary files are created inside a system temporary directory and automatically removed when `dfatt` exits. The compiled extraction lexer and engine objects under `build/` are reused across runs.
-
-The `tt.txt` format is line-oriented. Symbol values remain numeric in this file; the plotting module resolves them to names when rendering edge labels.
-
-## Symbol naming
-
-Byte values 0–255 (plus an `other` entry for the remaining symbols) are mapped to display names. The mapping includes:
-
-- Control-character mnemonics such as `NUL`, `TAB`, `LF`, and `CR`.
-- `SP` for byte 32.
-- Printable ASCII characters as their corresponding character labels.
-- `DEL` for byte 127.
-- Hexadecimal labels from `0x80` through `0xFF` for high byte values.
-
-The table is defined in `engine/include/symbol_table.hpp` for the terminal output and in `orchestration/dfatt/models.py` for graph labels. Only values selected by the engine's `yy_ec[i] > 1` condition appear as table columns and graph labels.
-
-## Makefile targets
-
-| Target | Purpose |
-| --- | --- |
-| `all` | Builds the table extraction lexer and the static engine objects. |
-| `table_lexer` | Uses Flex to generate `build/generated/extractor.c` from `engine/src/scanner/extractor.l`, then compiles it into `build/tools/table_lexer`. |
-| `transition_table` | Compiles the C++ transition-table engine using the extracted DFA header. |
-| `setup` | Runs `all`, then installs DFATT in editable mode into `.venv`. |
-| `install` / `uninstall` | Symlinks / removes `.venv/bin/dfatt` in `$(DESTDIR)$(PREFIX)/bin`. |
-| `clean` | Removes generated build artifacts from `build/`. |
-
-Make tracks the dependencies between the Flex source, generated C source, and compiled executable. It regenerates and recompiles only when necessary.
-
-The `transition_table` target expects `DFA_HEADER` and `TEMP_DIR` to be supplied by the orchestration package.
+In all modes, state `0` is the dead-state destination, and emitted state rows are numbered from `1`.
 
 ## Repository Structure
 
 ```text
 DFATT/
-├── .gitignore
+├── CMakeLists.txt
 ├── LICENSE
-├── Makefile
 ├── README.md
-├── pyproject.toml
-├── assests/                    # Contains diagrams and images
-├── engine/                     # C++ engine
-│   ├── include/                # dfa, flex_adapter, optimizer, serializer, symbol_table headers
-│   └── src/
-│       ├── main.cpp            # Engine entry point
-│       ├── flex_adapter.cpp    # Reads the extracted Flex tables into a DFA
-│       ├── optimizer.cpp       # -O0..-O3 reduction passes
-│       ├── serializer.cpp      # Terminal table and transition-data output
-│       └── scanner/
-│           └── extractor.l     # Flex source for the bundled extraction lexer
-├── orchestration/
-│   └── dfatt/                  # Python package (CLI, pipeline, models, plot)
-└── build/                      # Generated sources, objects, and executables
+├── assests/                      # Diagrams and images
+└── engine/
+    ├── include/
+    │   ├── dfa.hpp               # Core DFA struct & OptLevel enum
+    │   ├── dot_exporter.hpp      # Graphviz DOT exporter interface
+    │   ├── flex_adapter.hpp      # Flex table decompression interface
+    │   ├── flex_parser.hpp       # Runtime Flex C-table parser interface
+    │   ├── optimizer.hpp         # -O0..-O3 optimization passes
+    │   ├── serializer.hpp        # Terminal & numeric table serialization
+    │   └── symbol_table.hpp      # Byte-to-label lookup table (0..256)
+    └── src/
+        ├── main.cpp              # CLI entry point & pipeline orchestration
+        ├── flex_parser.cpp       # Bridges extractor.c into FlexTables vectors
+        ├── flex_adapter.cpp      # Reconstructs DFA transitions from FlexTables
+        ├── optimizer.cpp         # Unreachable pruning, Moore minimization, other-col finalization
+        ├── serializer.cpp        # stdout table & optional -o numeric file writer
+        ├── dot_exporter.cpp      # Optional -g Graphviz DOT writer
+        └── scanner/
+            └── extractor.c       # Pre-generated Flex array extraction scanner
 ```
-
-## Implementation notes and limitations
-
-- DFATT supports scanners generated by Flex from `.l` specifications. It relies on Flex's generated DFA table format to extract and reconstruct the automaton, so arbitrary C source files and DFA representations from other tools are not supported.
-
-- The bundled extraction lexer is defined in `engine/src/scanner/extractor.l`. Flex generates its C implementation during the build process, and Make compiles it into `build/tools/table_lexer`.
-
-- The project root (used to locate the Makefile and `build/`) is discovered by searching upward from the package and the current directory for a `Makefile` next to an `engine/` directory.
-
-- The visualizer attempts a left-to-right Graphviz `dot` layout through NetworkX. If that integration is unavailable, it falls back to Kamada-Kawai layout and then to circular layout.
-
-- The graph renderer explicitly adds the emitted states, start state, and accepting states to the graph. It marks the start state with an incoming start arrow and accepting states with a double outline.
 
 ## License
 

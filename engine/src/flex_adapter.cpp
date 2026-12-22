@@ -3,57 +3,41 @@
 #include <algorithm>
 #include <cstdint>
 
-using YY_CHAR = unsigned int;
-using flex_int16_t = int16_t;
-
-#include "flex_table.hpp"
-
 namespace {
 
-constexpr int raw_state_count() {
-    return static_cast<int>(sizeof(yy_base) / sizeof(yy_base[0]));
-}
+int next_state(const FlexTables& t, int state, uint8_t input) {
+    const int bound = static_cast<int>(t.yy_accept.size());
+    uint8_t c = static_cast<uint8_t>(t.yy_ec[input]);
 
-constexpr int reduced_state_count() {
-    return static_cast<int>(sizeof(yy_accept) / sizeof(yy_accept[0]));
-}
-
-int next_state(int state, uint8_t input) {
-    constexpr int bound = reduced_state_count();
-    uint8_t c = yy_ec[input];
-
-    while (yy_chk[yy_base[state] + c] != state) {
-        state = yy_def[state];
+    while (t.yy_chk[t.yy_base[state] + c] != state) {
+        state = t.yy_def[state];
         if (state == 0) return 0;
-        if (state >= bound) c = yy_meta[c];
+        if (state >= bound) c = static_cast<uint8_t>(t.yy_meta[c]);
     }
 
-    return yy_nxt[yy_base[state] + c];
+    return t.yy_nxt[t.yy_base[state] + c];
 }
 
-int accept_of(int state) {
-    constexpr int n = reduced_state_count();
+int accept_of(const FlexTables& t, int state, int max_rule) {
+    const int n = static_cast<int>(t.yy_accept.size());
     if (state < 0 || state >= n) return 0;
 
-    static const int max_rule =
-        (n > 0) ? *std::max_element(yy_accept, yy_accept + n) : 0;
-
-    if (yy_accept[state] > 0 && yy_accept[state] <= max_rule - 2) {
-        return yy_accept[state];
+    if (t.yy_accept[state] > 0 && t.yy_accept[state] <= max_rule - 2) {
+        return t.yy_accept[state];
     }
     return 0;
 }
 
 } // namespace
 
-DFA extract_raw_dfa(OptLevel opt) {
+DFA extract_raw_dfa(const FlexTables& tables, OptLevel opt) {
     DFA dfa;
 
     int other_char = -1;
     for (int i = 0; i < 256; ++i) {
-        if (yy_ec[i] > 1) {
+        if (tables.yy_ec[i] > 1) {
             dfa.symbols.push_back(i);
-        } else if (yy_ec[i] == 1 && other_char == -1) {
+        } else if (tables.yy_ec[i] == 1 && other_char == -1) {
             other_char = i;
         }
     }
@@ -63,16 +47,22 @@ DFA extract_raw_dfa(OptLevel opt) {
         dfa.symbols.push_back(other_char);
     }
 
-    const int n = (opt == OptLevel::O0) ? raw_state_count() : reduced_state_count();
+    const int n = (opt == OptLevel::O0)
+                      ? static_cast<int>(tables.yy_base.size())
+                      : static_cast<int>(tables.yy_accept.size());
     const size_t num_syms = dfa.symbols.size();
+
+    const int max_rule = tables.yy_accept.empty()
+                             ? 0
+                             : *std::max_element(tables.yy_accept.begin(), tables.yy_accept.end());
 
     dfa.transitions.assign(n, std::vector<int>(num_syms, 0));
     dfa.accept.assign(n, 0);
 
     for (int i = 1; i < n; ++i) {
-        dfa.accept[i] = accept_of(i);
+        dfa.accept[i] = accept_of(tables, i, max_rule);
         for (size_t j = 0; j < num_syms; ++j) {
-            dfa.transitions[i][j] = next_state(i, static_cast<uint8_t>(dfa.symbols[j]));
+            dfa.transitions[i][j] = next_state(tables, i, static_cast<uint8_t>(dfa.symbols[j]));
         }
     }
 
