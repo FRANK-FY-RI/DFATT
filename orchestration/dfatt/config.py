@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,30 +15,43 @@ class ToolExecutionError(DFATTError):
 
 @dataclass(frozen=True)
 class ProjectPaths:
-    package_dir: Path
-    orchestration_dir: Path
     project_root: Path
     table_lexer: Path
-    default_graph: Path
+
+    @staticmethod
+    def _is_project_root(path: Path) -> bool:
+        return (path / "Makefile").is_file() and (path / "engine").is_dir()
 
     @classmethod
     def discover(cls) -> ProjectPaths:
+        env_root = os.environ.get("DFATT_ROOT")
+        if env_root:
+            root = Path(env_root).expanduser().resolve()
+            if not cls._is_project_root(root):
+                raise DFATTError(
+                    f"DFATT_ROOT does not point to a valid DFATT project root: {root}"
+                )
+            return cls(
+                project_root=root,
+                table_lexer=root / "build" / "tools" / "table_lexer",
+            )
+
         package_dir = Path(__file__).resolve().parent
+        cwd = Path.cwd().resolve()
 
         # Search upward from the package location, then from the current working directory
-        candidates = [package_dir, *package_dir.parents, Path.cwd(), *Path.cwd().parents]
-        project_root = next(
-            (p for p in candidates if (p / "Makefile").is_file() and (p / "engine").is_dir()),
-            package_dir.parent.parent,
-        )
+        candidates = [package_dir, *package_dir.parents, cwd, *cwd.parents]
+        project_root = next((p for p in candidates if cls._is_project_root(p)), None)
 
-        orchestration_dir = project_root / "orchestration"
+        if project_root is None:
+            raise DFATTError(
+                "Could not locate DFATT project root (expected Makefile and engine/). "
+                "Set DFATT_ROOT or run from within the repository."
+            )
+
         return cls(
-            package_dir=package_dir,
-            orchestration_dir=orchestration_dir,
             project_root=project_root,
             table_lexer=project_root / "build" / "tools" / "table_lexer",
-            default_graph=project_root / "build" / "graph.png",
         )
     
 @dataclass(frozen=True)

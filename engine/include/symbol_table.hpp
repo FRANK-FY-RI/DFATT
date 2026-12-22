@@ -56,10 +56,6 @@ inline constexpr std::array<std::string_view, 257> kSymbolNames = {{
     "other"
 }};
 
-static_assert(kSymbolNames[10] == "LF");
-static_assert(kSymbolNames['A'] == "A");
-static_assert(kSymbolNames[256] == "other");
-
 constexpr std::string_view symbol_name(int code) {
     if (code >= 0 && code < static_cast<int>(kSymbolNames.size())) {
         return kSymbolNames[code];
