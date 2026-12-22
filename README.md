@@ -17,6 +17,10 @@ DFATT strictly accepts Flex-generated `.c` scanner files with inline tables rath
 - **Graphviz DOT export (`-g`):** Emits a `.dot` file with merged parallel edges, regex-style character-class range compression (e.g., `[a-z,0-9]`), start arrow, and double-circle accepting states. Does not auto-run Graphviz.
 - **Readable symbol naming:** Maps bytes `0–255` (plus `256` for `other`) to printable ASCII, control mnemonics (`NUL`, `TAB`, `LF`, `SP`, `DEL`), and high-byte hex (`0x80`–`0xFF`) via `engine/include/symbol_table.hpp`.
 
+## Architecture
+
+![DFATT Architecture](./assests/DFATT_architecture.png)
+
 ## Requirements
 
 ### To run the compiled binary
