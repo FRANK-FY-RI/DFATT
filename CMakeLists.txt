@@ -8,16 +8,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_executable(dfatt
-    engine/src/main.cpp
-    engine/src/flex_parser.cpp
-    engine/src/flex_adapter.cpp
-    engine/src/optimizer.cpp
-    engine/src/serializer.cpp
-    engine/src/dot_exporter.cpp
-    engine/src/scanner/extractor.c
+    src/main.cpp
+    src/flex_parser.cpp
+    src/flex_adapter.cpp
+    src/optimizer.cpp
+    src/serializer.cpp
+    src/dot_exporter.cpp
+    src/scanner/extractor.c
 )
 
-target_include_directories(dfatt PRIVATE engine/include)
+target_include_directories(dfatt PRIVATE include)
 # Vendored header-only CLI11 (BSD-3-Clause): third_party/CLI/CLI11.hpp
 target_include_directories(dfatt SYSTEM PRIVATE third_party)
 

@@ -11,11 +11,11 @@ DFATT strictly accepts Flex-generated `.c` scanner files with inline tables rath
 ## Features
 
 - **Standalone native executable:** Single C++17 binary with no runtime dependencies beyond the standard C/C++ runtime.
-- **Built-in Flex table parser:** Links a pre-generated Flex extraction scanner (`engine/src/scanner/extractor.c`) directly into the binary to parse Flex's 7 inline DFA arrays (`yy_accept`, `yy_ec`, `yy_meta`, `yy_base`, `yy_def`, `yy_nxt`, `yy_chk`) at runtime.
+- **Built-in Flex table parser:** Links a pre-generated Flex extraction scanner (`src/scanner/extractor.c`) directly into the binary to parse Flex's 7 inline DFA arrays (`yy_accept`, `yy_ec`, `yy_meta`, `yy_base`, `yy_def`, `yy_nxt`, `yy_chk`) at runtime.
 - **Transition reconstruction:** Reconstructs state transitions using Flex's equivalence classes, meta-equivalence classes, base offsets, fallback states, check table, and next-state table.
 - **Optimization levels:** Supports `-O0`, `-O1`, `-O2` (BFS unreachable-state pruning), and `-O3` (Moore's partition refinement minimization).
 - **Graphviz DOT export (`-g`):** Emits a `.dot` file with merged parallel edges, regex-style character-class range compression (e.g., `[a-z,0-9]`), start arrow, and double-circle accepting states. Does not auto-run Graphviz.
-- **Readable symbol naming:** Maps bytes `0–255` (plus `256` for `other`) to printable ASCII, control mnemonics (`NUL`, `TAB`, `LF`, `SP`, `DEL`), and high-byte hex (`0x80`–`0xFF`) via `engine/include/symbol_table.hpp`.
+- **Readable symbol naming:** Maps bytes `0–255` (plus `256` for `other`) to printable ASCII, control mnemonics (`NUL`, `TAB`, `LF`, `SP`, `DEL`), and high-byte hex (`0x80`–`0xFF`) via `include/symbol_table.hpp`.
 
 ## Architecture
 
@@ -111,26 +111,25 @@ DFATT/
 ├── LICENSE
 ├── README.md
 ├── assests/                      # Diagrams and images
-├── third_party/
-│   └── CLI/CLI11.hpp             # Vendored header-only CLI11 argument parser (BSD-3-Clause)
-└── engine/
-    ├── include/
-    │   ├── dfa.hpp               # Core DFA struct & OptLevel enum
-    │   ├── dot_exporter.hpp      # Graphviz DOT exporter interface
-    │   ├── flex_adapter.hpp      # Flex table decompression interface
-    │   ├── flex_parser.hpp       # Runtime Flex C-table parser interface
-    │   ├── optimizer.hpp         # -O0..-O3 optimization passes
-    │   ├── serializer.hpp        # Terminal & numeric table serialization
-    │   └── symbol_table.hpp      # Byte-to-label lookup table (0..256)
-    └── src/
-        ├── main.cpp              # CLI entry point & pipeline orchestration
-        ├── flex_parser.cpp       # Bridges extractor.c into FlexTables vectors
-        ├── flex_adapter.cpp      # Reconstructs DFA transitions from FlexTables
-        ├── optimizer.cpp         # Unreachable pruning, Moore minimization, other-col finalization
-        ├── serializer.cpp        # stdout table & optional -o numeric file writer
-        ├── dot_exporter.cpp      # Optional -g Graphviz DOT writer
-        └── scanner/
-            └── extractor.c       # Pre-generated Flex array extraction scanner
+├── include/
+│   ├── dfa.hpp                   # Core DFA struct & OptLevel enum
+│   ├── dot_exporter.hpp          # Graphviz DOT exporter interface
+│   ├── flex_adapter.hpp          # Flex table decompression interface
+│   ├── flex_parser.hpp           # Runtime Flex C-table parser interface
+│   ├── optimizer.hpp             # -O0..-O3 optimization passes
+│   ├── serializer.hpp            # Terminal & numeric table serialization
+│   └── symbol_table.hpp          # Byte-to-label lookup table (0..256)
+├── src/
+│   ├── main.cpp                  # CLI entry point & pipeline orchestration
+│   ├── flex_parser.cpp           # Bridges extractor.c into FlexTables vectors
+│   ├── flex_adapter.cpp          # Reconstructs DFA transitions from FlexTables
+│   ├── optimizer.cpp             # Unreachable pruning, Moore minimization, other-col finalization
+│   ├── serializer.cpp            # stdout table & optional -o numeric file writer
+│   ├── dot_exporter.cpp          # Optional -g Graphviz DOT writer
+│   └── scanner/
+│       └── extractor.c           # Pre-generated Flex array extraction scanner
+└── third_party/
+    └── CLI/CLI11.hpp             # Vendored header-only CLI11 argument parser (BSD-3-Clause)
 ```
 
 ## License
