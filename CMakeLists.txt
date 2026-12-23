@@ -18,6 +18,8 @@ add_executable(dfatt
 )
 
 target_include_directories(dfatt PRIVATE engine/include)
+# Vendored header-only CLI11 (BSD-3-Clause): third_party/CLI/CLI11.hpp
+target_include_directories(dfatt SYSTEM PRIVATE third_party)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(dfatt PRIVATE

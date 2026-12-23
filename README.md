@@ -10,7 +10,7 @@ DFATT strictly accepts Flex-generated `.c` scanner files with inline tables rath
 
 ## Features
 
-- **Standalone native executable:** Single C++17 binary (~115 KB) with no runtime dependencies beyond the standard C/C++ runtime.
+- **Standalone native executable:** Single C++17 binary with no runtime dependencies beyond the standard C/C++ runtime.
 - **Built-in Flex table parser:** Links a pre-generated Flex extraction scanner (`engine/src/scanner/extractor.c`) directly into the binary to parse Flex's 7 inline DFA arrays (`yy_accept`, `yy_ec`, `yy_meta`, `yy_base`, `yy_def`, `yy_nxt`, `yy_chk`) at runtime.
 - **Transition reconstruction:** Reconstructs state transitions using Flex's equivalence classes, meta-equivalence classes, base offsets, fallback states, check table, and next-state table.
 - **Optimization levels:** Supports `-O0`, `-O1`, `-O2` (BFS unreachable-state pruning), and `-O3` (Moore's partition refinement minimization).
@@ -80,7 +80,7 @@ dot -Tpng dfa.dot -o dfa.png
 ### Command-line arguments
 
 ```text
-dfatt <lex.yy.c> [-O {0,1,2,3}] [-g <graph.dot>] [-o <table.txt>] [-h]
+dfatt [OPTIONS] <lex.yy.c>
 ```
 
 | Option | Purpose |
@@ -90,6 +90,7 @@ dfatt <lex.yy.c> [-O {0,1,2,3}] [-g <graph.dot>] [-o <table.txt>] [-h]
 | `-g`, `--graph PATH` | Write the DFA Graphviz `.dot` file to `PATH`. |
 | `-o`, `--output PATH` | Write the numeric transition table to `PATH`. |
 | `-h`, `--help` | Print usage information and exit. |
+| `-V`, `--version` | Print version and exit. |
 
 ## Optimization levels
 
@@ -110,6 +111,8 @@ DFATT/
 ├── LICENSE
 ├── README.md
 ├── assests/                      # Diagrams and images
+├── third_party/
+│   └── CLI/CLI11.hpp             # Vendored header-only CLI11 argument parser (BSD-3-Clause)
 └── engine/
     ├── include/
     │   ├── dfa.hpp               # Core DFA struct & OptLevel enum
