@@ -33,12 +33,12 @@ TEST(CliValidationTest, RejectsNonCExtensionAndOutOfRangeOpt) {
 }
 
 // ============================================================================
-// Known Bug / Gap Regression Tests (scheduled to be enabled & fixed in Prop 2)
+// Regression Tests for Proposals 2a-2e
 // ============================================================================
 
 // Proposal 2a: Flex emits yy_acclist when %option reject is active; yy_accept
 // stores offsets rather than rule IDs and must not be silently misinterpreted.
-TEST(EdgeCasesTest, DISABLED_RejectsYyAcclistOnRejectOption) {
+TEST(EdgeCasesTest, RejectsYyAcclistOnRejectOption) {
     TempDir dir("edge-reject");
     const auto c_path = generate_flex_c(
         dir, "reject_opt",
@@ -55,7 +55,7 @@ TEST(EdgeCasesTest, DISABLED_RejectsYyAcclistOnRejectOption) {
 }
 
 // Proposal 2a: Variable-length head + tail trailing context (a+/b+) also emits yy_acclist.
-TEST(EdgeCasesTest, DISABLED_RejectsYyAcclistOnVariableTrailingContext) {
+TEST(EdgeCasesTest, RejectsYyAcclistOnVariableTrailingContext) {
     TempDir dir("edge-var-trail");
     const auto c_path = generate_flex_c(
         dir, "var_trail",
@@ -71,7 +71,7 @@ TEST(EdgeCasesTest, DISABLED_RejectsYyAcclistOnVariableTrailingContext) {
 }
 
 // Proposal 2b: Malformed Flex tables with out-of-range offsets or cyclic yy_def must fail safely.
-TEST(EdgeCasesTest, DISABLED_RejectsMalformedOutOfBoundsAndCyclicTables) {
+TEST(EdgeCasesTest, RejectsMalformedOutOfBoundsAndCyclicTables) {
     TempDir dir("edge-malformed");
     std::string ec = "static const int yy_ec[256] = { 0";
     for (int i = 1; i < 256; ++i) ec += ", 1";
@@ -106,7 +106,7 @@ TEST(EdgeCasesTest, DISABLED_RejectsMalformedOutOfBoundsAndCyclicTables) {
 
 // Proposal 2c: Empty-language scanner from start state 1 (e.g., ^ab only) must
 // still yield a valid 1-state minimized DFA (state 1 -> 0) and export DOT cleanly.
-TEST(EdgeCasesTest, DISABLED_EmptyLanguageBolOnlyScannerProducesValidDfaAndDot) {
+TEST(EdgeCasesTest, EmptyLanguageBolOnlyScannerProducesValidDfaAndDot) {
     TempDir dir("edge-bol-empty");
     const auto c_path = generate_flex_c(
         dir, "bol",
@@ -127,7 +127,7 @@ TEST(EdgeCasesTest, DISABLED_EmptyLanguageBolOnlyScannerProducesValidDfaAndDot) 
 // Proposal 2d: When a rule explicitly matches bytes including 0x01 (SOH), Flex assigns
 // yy_ec[1..5] = 1 and unmentioned bytes yy_ec[6..255] = 2. DFATT must not mislabel
 // {0x01..0x05} as "other" or expand 250 dead bytes into explicit columns.
-TEST(EdgeCasesTest, DISABLED_Byte0x01RuleNotMislabeledAsOther) {
+TEST(EdgeCasesTest, Byte0x01RuleNotMislabeledAsOther) {
     TempDir dir("edge-soh");
     const auto c_path = generate_flex_c(
         dir, "ctrl",
@@ -147,7 +147,7 @@ TEST(EdgeCasesTest, DISABLED_Byte0x01RuleNotMislabeledAsOther) {
 
 // Proposal 2d: Explicit \0 rule uses YY_NUL_EC in Flex rather than yy_ec[0];
 // DFATT should preserve byte 0 (NUL) transitions.
-TEST(EdgeCasesTest, DISABLED_NulByteRulePreservedViaYyNulEc) {
+TEST(EdgeCasesTest, NulByteRulePreservedViaYyNulEc) {
     TempDir dir("edge-nul");
     const auto c_path = generate_flex_c(
         dir, "nul",
@@ -168,7 +168,7 @@ TEST(EdgeCasesTest, DISABLED_NulByteRulePreservedViaYyNulEc) {
 
 // Proposal 2d: In -O0, querying template state rows (i >= |yy_accept|) must index
 // via yy_meta[c] rather than unconverted yy_ec[input].
-TEST(EdgeCasesTest, DISABLED_O0TemplateRowsUseMetaEquivalenceClasses) {
+TEST(EdgeCasesTest, O0TemplateRowsUseMetaEquivalenceClasses) {
     TempDir dir("edge-o0-meta");
     const auto c_path = generate_flex_c(
         dir, "ab_o0",
@@ -192,7 +192,7 @@ TEST(EdgeCasesTest, DISABLED_O0TemplateRowsUseMetaEquivalenceClasses) {
 }
 
 // Proposal 2e: extractor.c must ignore fake yy_* arrays inside C comments or string literals.
-TEST(EdgeCasesTest, DISABLED_ExtractorIgnoresCommentedOutFakeArrays) {
+TEST(EdgeCasesTest, ExtractorIgnoresCommentedOutFakeArrays) {
     TempDir dir("edge-comment");
     const auto c_path = generate_flex_c(
         dir, "comment_spoof",
@@ -208,6 +208,30 @@ TEST(EdgeCasesTest, DISABLED_ExtractorIgnoresCommentedOutFakeArrays) {
     ASSERT_TRUE(parse_flex_tables(c_path.string(), tables, error)) << error;
     EXPECT_GT(tables.yy_accept.size(), 2u);
     EXPECT_EQ(tables.yy_base.size(), tables.yy_def.size());
+}
+
+// Proposal 2b/2d: All 256 distinct single-byte rules force YY_NUL_EC == 256 (> UINT8_MAX).
+// Widening c to int and handling nul_ec preserves all 256 bytes without truncation.
+TEST(EdgeCasesTest, All256DistinctByteRulesPreserveEveryByteIncludingNul) {
+    TempDir dir("edge-all256");
+    std::string spec = "%option noyywrap\n%%\n\\0 { }\n";
+    for (int b = 1; b < 256; ++b) {
+        char buf[32];
+        std::snprintf(buf, sizeof(buf), "\\x%02x { }\n", b);
+        spec += buf;
+    }
+    spec += "%%\n";
+
+    const auto c_path = generate_flex_c(dir, "all256", spec);
+    const DFA d3 = build_dfa_from_c(c_path, OptLevel::O3);
+    ASSERT_EQ(d3.symbols.size(), 256u);
+    EXPECT_EQ(d3.other_col, -1);
+    for (int b = 0; b < 256; ++b) {
+        EXPECT_EQ(d3.symbols[static_cast<size_t>(b)], b);
+        const int dst = d3.transitions[1][static_cast<size_t>(b)];
+        ASSERT_GT(dst, 0) << "Dead transition for byte " << b;
+        EXPECT_EQ(d3.accept[dst], b + 1) << "Wrong rule ID for byte " << b;
+    }
 }
 
 } // namespace

@@ -130,24 +130,24 @@ TEST_P(CrossLevelEquivalenceTest, O1O2O3AreBisimilarAndO3IsMinimal) {
     EXPECT_LE(d2.num_states(), d1.num_states());
     EXPECT_LE(d3.num_states(), d2.num_states());
 
-    // Exact rule-ID bisimulation equivalence over bytes 1..255
-    const auto eq_12 = check_dfa_equivalence(d1, d2, 1);
+    // Exact rule-ID bisimulation equivalence over all 256 byte values (0..255)
+    const auto eq_12 = check_dfa_equivalence(d1, d2, 0);
     EXPECT_TRUE(eq_12.equivalent)
         << tc.name << ": O1 vs O2 diverged (accept " << eq_12.accept_a << " vs " << eq_12.accept_b
         << ")";
 
-    const auto eq_13 = check_dfa_equivalence(d1, d3, 1);
+    const auto eq_13 = check_dfa_equivalence(d1, d3, 0);
     EXPECT_TRUE(eq_13.equivalent)
         << tc.name << ": O1 vs O3 diverged (accept " << eq_13.accept_a << " vs " << eq_13.accept_b
         << ")";
 
-    const auto eq_23 = check_dfa_equivalence(d2, d3, 1);
+    const auto eq_23 = check_dfa_equivalence(d2, d3, 0);
     EXPECT_TRUE(eq_23.equivalent)
         << tc.name << ": O2 vs O3 diverged (accept " << eq_23.accept_a << " vs " << eq_23.accept_b
         << ")";
 
     // O3 must be canonical minimal (every pair of states is distinguishable)
-    EXPECT_TRUE(is_minimal_dfa(d3, 1)) << tc.name << ": O3 DFA is not minimal";
+    EXPECT_TRUE(is_minimal_dfa(d3, 0)) << tc.name << ": O3 DFA is not minimal";
 }
 
 INSTANTIATE_TEST_SUITE_P(

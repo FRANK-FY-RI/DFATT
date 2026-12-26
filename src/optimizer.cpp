@@ -89,6 +89,18 @@ DFA minimize_dfa(const DFA& dfa) {
     }
 
     const int dead = group[0];
+    if (n > 1 && group[1] == dead) {
+        // Empty language from start state 1: preserve a canonical 1-state
+        // non-accepting automaton (state 0 = dead sink, state 1 = start -> 0)
+        // so start_state == 1 remains valid for serialization and DOT export.
+        DFA out;
+        out.symbols = dfa.symbols;
+        out.other_col = dfa.other_col;
+        out.transitions.assign(2, std::vector<int>(m, 0));
+        out.accept.assign(2, 0);
+        return out;
+    }
+
     std::vector<int> id(groups, -1);
     id[dead] = 0;
 
